@@ -1,0 +1,21 @@
+{
+  "name": "phaser-vue-demo",
+  "version": "1.0.0",
+  "description": "Phaser 3 + Vue 3 学习 Demo - 包含丰富的事件示例",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "new-scene": "node scripts/create-scene.cjs",
+    "new-ui": "node scripts/create-scene.cjs --ui"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "vite": "^5.2.0"
+  }
+}
