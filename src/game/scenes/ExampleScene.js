@@ -1,126 +1,403 @@
 /**
  * ExampleScene.js - 示例场景
  * 
- * 展示新架构的简洁用法
- * 对比 MainScene.js 的 967 行，这个只需要 ~100 行就能实现相似功能
+ * 展示新架构的完整用法：
+ * - 实体类（Player, Ball）
+ * - 对象池（ObjectPool）
+ * - 基于时间的逻辑（不依赖帧率）
+ * - 集中资源加载（资源在 PreloaderScene 中加载）
  */
 
+import Phaser from 'phaser'
 import BaseScene from './BaseScene'
+import { SCENES } from '../SceneManager'
+import { Player, Ball } from '../gameObjects'
+import { ObjectPool } from '../systems'
 
 export default class ExampleScene extends BaseScene {
   constructor() {
-    super('ExampleScene')
+    super(SCENES.EXAMPLE)
 
-    // 场景属性
+    // 游戏实体
+    /** @type {Player} */
     this.player = null
+
+    /** @type {Phaser.Physics.Arcade.StaticGroup} */
     this.platforms = null
-    this.balls = null
+
+    // 对象池
+    /** @type {ObjectPool} */
+    this.ballPool = null
+
+    /** @type {ObjectPool} */
+    this.bulletPool = null
+
+    // 统计数据
+    this.stats = {
+      ballsCreated: 0,
+      bulletsShot: 0
+    }
   }
 
-  // ==================== 生命周期（只需实现 onXxx） ====================
+  // ==================== 生命周期 ====================
 
   onInit(data) {
-    // 接收数据、重置状态
-    if (data.score) {
+    // 重置统计
+    this.stats = { ballsCreated: 0, bulletsShot: 0 }
+
+    if (data?.score) {
       this.emitVue('game:loaded', { score: data.score })
     }
   }
 
   onPreload() {
-    // 创建简单图形纹理（无需加载图片）
-    this.createRectTexture('player', 0x4488ff, 40, 50)
-    this.createRectTexture('platform', 0x44aa44, 200, 20)
-    this.createCircleTexture('ball', 0xff4444, 20)
+    // 资源已在 PreloaderScene 中加载
+    // 这里不需要加载任何资源
   }
 
   onCreate() {
-    // 创建游戏对象
+    // 1. 创建游戏世界
     this.createWorld()
+
+    // 2. 创建玩家（使用 Player 实体类）
     this.createPlayer()
-    this.createBalls()
-    this.setupInput()
+
+    // 3. 创建对象池
+    this.createObjectPools()
+
+    // 4. 设置碰撞（会创建 ballGroup 和 bulletGroup）
     this.setupCollisions()
 
-    // 添加说明文字（显示当前键位）
-    const moveKeys = this.inputManager.getKeyNamesString(this.Actions.MOVE_LEFT) + ' / ' +
-      this.inputManager.getKeyNamesString(this.Actions.MOVE_RIGHT)
-    const jumpKeys = this.inputManager.getKeyNamesString(this.Actions.JUMP)
+    // 5. 设置输入
+    this.setupInput()
 
-    this.add.text(10, 10, `移动: ${moveKeys}\n跳跃: ${jumpKeys}\n点击空白处创建球`, {
-      fontSize: '14px',
-      fill: '#fff',
-      backgroundColor: '#000',
-      padding: { x: 10, y: 5 }
-    })
+    // 6. 创建 UI
+    this.createUI()
+
+    // 7. 生成初始小球（在 setupCollisions 之后，确保 ballGroup 已存在）
+    this.spawnInitialBalls(5)
+
+    // 通知 Vue 场景就绪
+    this.emitVue('scene:created', { scene: this.sceneKey })
   }
 
-  onUpdate(time, delta) {
-    if (!this.player?.body) return
-
-    const speed = 200
-    const input = this.inputManager
-
-    // 移动控制（使用动作映射，支持 WASD 和方向键）
-    const horizontal = input.getHorizontal()
-    this.player.setVelocityX(horizontal * speed)
-
-    // 跳跃（单次触发）
-    if (input.isJustDown(this.Actions.JUMP) && this.player.body.touching.down) {
-      this.player.setVelocityY(-350)
-      this.emitVue('player:jump', {})
+  /**
+   * 生成初始小球
+   */
+  spawnInitialBalls(count) {
+    for (let i = 0; i < count; i++) {
+      const x = Phaser.Math.Between(100, 700)
+      const y = Phaser.Math.Between(100, 300)
+      const ball = this.ballPool.get(x, y)
+      if (ball) {
+        ball.launch()
+        this.ballGroup.add(ball)
+      }
     }
   }
 
-  // ==================== 场景方法 ====================
+  onUpdate(time, delta) {
+    // 更新玩家
+    this.updatePlayer(delta)
+
+    // 更新对象池中的所有对象
+    this.ballPool?.update(time, delta)
+    this.bulletPool?.update(time, delta)
+
+    // 基于时间的定期任务（替代 frameCount % N）
+    // 每秒上报一次统计数据
+    if (this.everyMs('report-stats', 1000)) {
+      this.reportStats()
+    }
+
+
+  }
+
+  onShutdown() {
+    // 清理对象池
+    this.ballPool?.destroy()
+    this.bulletPool?.destroy()
+  }
+
+  // ==================== 创建方法 ====================
 
   createWorld() {
+    const { width, height } = this.cameras.main
+
+    // 背景
+    this.add.rectangle(width / 2, height / 2, width, height, 0x2d2d44)
+
+    // 平台
     this.platforms = this.physics.add.staticGroup()
 
     // 地面
-    this.platforms.create(400, 580, 'platform').setScale(4, 1).refreshBody()
+    const ground = this.platforms.create(width / 2, height - 20, 'platform')
+    ground.setScale(4, 1).refreshBody()
 
-    // 平台
-    this.platforms.create(600, 450, 'platform')
-    this.platforms.create(200, 350, 'platform')
+    // 浮空平台
+    this.platforms.create(200, 450, 'platform')
+    this.platforms.create(600, 350, 'platform')
+    this.platforms.create(400, 250, 'platform')
   }
 
   createPlayer() {
-    this.player = this.physics.add.sprite(100, 300, 'player')
-    this.player.setBounce(0.2)
-    this.player.setCollideWorldBounds(true)
-  }
-
-  createBalls() {
-    this.balls = this.physics.add.group()
-
-    // 点击创建球
-    this.input.on('pointerdown', (pointer) => {
-      const ball = this.balls.create(pointer.x, pointer.y, 'ball')
-      ball.setBounce(0.8)
-      ball.setCollideWorldBounds(true)
-      ball.setVelocity(
-        Phaser.Math.Between(-100, 100),
-        Phaser.Math.Between(-200, -50)
-      )
-      this.emitVue('ball:created', { x: pointer.x, y: pointer.y })
+    // 使用 Player 实体类
+    this.player = new Player(this, 100, 400, 'player', {
+      speed: 250,
+      jumpForce: -400,
+      maxJumps: 2  // 允许二段跳
     })
+
+    // 让相机跟随玩家（如果需要）
+    // this.cameras.main.startFollow(this.player.sprite)
   }
 
-  setupInput() {
-    // 输入已由 InputManager 统一管理
-    // 不再需要手动创建 cursors 和监听按键事件
-    // 所有输入检测都在 onUpdate 中通过 inputManager 进行
+  createObjectPools() {
+    // 球的对象池
+    this.ballPool = new ObjectPool(this, Ball, {
+      initialSize: 5,
+      maxSize: 30,
+      texture: 'ball',
+      defaultConfig: {
+        bounce: 0.8,
+        lifeTime: 0  // 0 = 永久存在，不自动消失
+      },
+      onGet: (ball) => {
+        this.stats.ballsCreated++
+      }
+    })
+
+    // 子弹对象池
+    this.bulletPool = new ObjectPool(this, Ball, {
+      initialSize: 10,
+      maxSize: 50,
+      texture: 'bullet',
+      defaultConfig: {
+        bounce: 0,
+        lifeTime: 3000,  // 3秒后消失
+        maxSpeed: 800
+      },
+      onGet: (bullet) => {
+        this.stats.bulletsShot++
+      }
+    })
+
   }
 
   setupCollisions() {
+    // 玩家与平台
     this.physics.add.collider(this.player, this.platforms)
-    this.physics.add.collider(this.balls, this.platforms)
-    this.physics.add.collider(this.balls, this.balls)
+
+    // 使用普通 Group，runChildUpdate: false 因为我们通过对象池自己管理 update
+    this.ballGroup = this.add.group({ runChildUpdate: false })
+    this.bulletGroup = this.add.group({ runChildUpdate: false })
+
+    // 球与平台碰撞
+    this.physics.add.collider(this.ballGroup, this.platforms)
+    // 球与球碰撞
+    this.physics.add.collider(this.ballGroup, this.ballGroup)
+
+    // 子弹与平台碰撞（碰到后回收）
+    this.physics.add.collider(this.bulletGroup, this.platforms, (bullet) => {
+      if (bullet.entity) {
+        this.bulletPool.release(bullet.entity)
+      }
+    })
 
     // 玩家与球重叠
-    this.physics.add.overlap(this.player, this.balls, (player, ball) => {
-      this.emitVue('player:touchBall', {})
+    this.physics.add.overlap(this.player, this.ballGroup, this.onPlayerTouchBall, null, this)
+  }
+
+  setupInput() {
+    // 点击屏幕向鼠标方向发射子弹
+    this.input.on('pointerdown', (pointer) => {
+      this.shootBulletToward(pointer.x, pointer.y)
     })
+  }
+
+  createUI() {
+    const input = this.inputManager
+
+    // 获取按键名称
+    const moveKeys = input.getKeyNamesString(this.Actions.MOVE_LEFT) + ' / ' +
+      input.getKeyNamesString(this.Actions.MOVE_RIGHT)
+    const jumpKeys = input.getKeyNamesString(this.Actions.JUMP)
+    const actionKeys = input.getKeyNamesString(this.Actions.ACTION)
+
+    // 帮助文本
+    this.add.text(10, 10, [
+      `移动: ${moveKeys}`,
+      `跳跃: ${jumpKeys} (支持二段跳)`,
+      `射击: ${actionKeys} (向前发射)`,
+      `点击屏幕: 向鼠标方向发射子弹`,
+      '',
+      '演示功能:',
+      '- 实体类 (Player, Ball)',
+      '- 对象池 (自动复用)',
+      '- 初始 5 个红球，黄色子弹',
+    ].join('\n'), {
+      fontSize: '13px',
+      fill: '#fff',
+      backgroundColor: '#000000aa',
+      padding: { x: 10, y: 8 }
+    }).setScrollFactor(0).setDepth(100)
+
+    // 统计信息（右上角）
+    this.statsText = this.add.text(790, 10, '', {
+      fontSize: '13px',
+      fill: '#fff',
+      backgroundColor: '#000000aa',
+      padding: { x: 10, y: 8 }
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(100)
+
+    // 纹理展示入口按钮（右下角）
+    this.createButton(790, 590, '纹理展示 →', () => {
+      this.goTo(SCENES.TEXTURE_SHOWCASE)
+    })
+
+    this.updateStatsDisplay()
+  }
+
+  /**
+   * 创建按钮
+   */
+  createButton(x, y, text, onClick) {
+    const button = this.add.text(x, y, text, {
+      fontSize: '14px',
+      fill: '#ffffff',
+      backgroundColor: '#0f3460',
+      padding: { x: 12, y: 8 },
+      fontFamily: 'Arial'
+    })
+      .setOrigin(1, 1)
+      .setInteractive({ useHandCursor: true })
+      .setScrollFactor(0)
+      .setDepth(100)
+
+    button.on('pointerover', () => {
+      button.setStyle({ backgroundColor: '#e94560' })
+    })
+    button.on('pointerout', () => {
+      button.setStyle({ backgroundColor: '#0f3460' })
+    })
+    button.on('pointerdown', onClick)
+
+    return button
+  }
+
+  // ==================== 更新方法 ====================
+
+  updatePlayer(delta) {
+    if (!this.player?.active) return
+
+    const input = this.inputManager
+
+    // 水平移动
+    const horizontal = input.getHorizontal()
+    this.player.move(horizontal)
+
+    // 跳跃
+    if (input.isJustDown(this.Actions.JUMP)) {
+      if (this.player.jump()) {
+        this.emitVue('player:jump', { jumpCount: this.player.jumpCount })
+      }
+    }
+
+    // 射击
+    if (input.isJustDown(this.Actions.ACTION)) {
+      this.shootBullet()
+    }
+
+    // 更新玩家实体
+    this.player.update(this.time.now, delta)
+  }
+
+  // ==================== 游戏逻辑 ====================
+
+  /**
+   * 在指定位置生成球
+   */
+  spawnBallAt(x, y) {
+    const ball = this.ballPool.get(x, y)
+    if (ball) {
+      ball.launch()
+      this.ballGroup.add(ball)
+      this.emitVue('ball:created', { x, y })
+      this.updateStatsDisplay()
+    }
+  }
+
+  /**
+   * 在随机位置生成球
+   */
+  spawnRandomBall() {
+    const x = Phaser.Math.Between(100, 700)
+    const y = Phaser.Math.Between(50, 150)
+    this.spawnBallAt(x, y)
+  }
+
+  /**
+   * 向指定方向发射子弹（点击屏幕触发）
+   */
+  shootBulletToward(targetX, targetY) {
+    const bullet = this.bulletPool.get(this.player.x, this.player.y)
+    if (bullet) {
+      bullet.launchToward(targetX, targetY, 600)
+      this.bulletGroup.add(bullet)
+      this.updateStatsDisplay()
+    }
+  }
+
+  /**
+   * 向玩家朝向发射子弹（按键触发）
+   */
+  shootBullet() {
+    const bullet = this.bulletPool.get(this.player.x, this.player.y)
+    if (bullet) {
+      const direction = this.player.flipX ? -1 : 1
+      bullet.setVelocity(direction * 600, -100)
+      this.bulletGroup.add(bullet)
+      this.updateStatsDisplay()
+    }
+  }
+
+  /**
+   * 玩家碰到球的回调
+   */
+  onPlayerTouchBall(player, ball) {
+    ball.setVelocityY(-200)
+    this.shake(50, 0.005)
+    this.emitVue('player:touchBall', {})
+  }
+
+  // ==================== UI 更新 ====================
+
+  updateStatsDisplay() {
+    if (!this.statsText) return
+
+    const ballStats = this.ballPool?.getStats() || {}
+    const bulletStats = this.bulletPool?.getStats() || {}
+
+    this.statsText.setText([
+      `球池: ${ballStats.active || 0}/${ballStats.total || 0}`,
+      `子弹池: ${bulletStats.active || 0}/${bulletStats.total || 0}`,
+      `总创建球: ${this.stats.ballsCreated}`,
+      `总发射子弹: ${this.stats.bulletsShot}`,
+    ].join('\n'))
+  }
+
+  /**
+   * 定期上报统计（演示 everyMs 用法）
+   */
+  reportStats() {
+    this.updateStatsDisplay()
+
+    // 节流日志（演示 logThrottled 的新用法）
+    this.logThrottled('stats:report', {
+      balls: this.ballPool?.getStats(),
+      bullets: this.bulletPool?.getStats(),
+      elapsed: Math.round(this.elapsedTime / 1000) + 's'
+    }, 5000)  // 每 5 秒向 Vue 发送一次
   }
 
   // ==================== Vue 可调用的方法 ====================
@@ -130,17 +407,24 @@ export default class ExampleScene extends BaseScene {
   }
 
   clearBalls() {
-    const count = this.balls.getLength()
-    this.balls.clear(true, true)
+    const count = this.ballPool?.activeCount || 0
+    this.ballPool?.releaseAll()
+    this.ballGroup?.clear(false, false)  // 不销毁，只从组中移除
     this.emitVue('balls:cleared', { count })
+    this.updateStatsDisplay()
   }
 
   addRandomBall() {
-    const x = Phaser.Math.Between(100, 700)
-    const y = Phaser.Math.Between(50, 200)
+    this.spawnRandomBall()
+  }
 
-    const ball = this.balls.create(x, y, 'ball')
-    ball.setBounce(0.8)
-    ball.setCollideWorldBounds(true)
+  /**
+   * 获取对象池统计（供 Vue 调用）
+   */
+  getPoolStats() {
+    return {
+      ball: this.ballPool?.getStats(),
+      bullet: this.bulletPool?.getStats()
+    }
   }
 }

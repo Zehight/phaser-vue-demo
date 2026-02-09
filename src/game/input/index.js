@@ -3,4 +3,4 @@
  */
 
 export { default as InputManager, Actions } from './InputManager'
-export { defaultBindings, keyNames, presets } from './defaultBindings'
+export { default as defaultBindings, keyNames } from './defaultBindings'

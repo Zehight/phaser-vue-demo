@@ -22,14 +22,10 @@ export const Actions = {
 
   // 动作
   JUMP: 'JUMP',
-  ATTACK: 'ATTACK',
-  INTERACT: 'INTERACT',
-  DASH: 'DASH',
+  ACTION: 'ACTION',  // 通用动作键（射击等）
 
   // 系统
   PAUSE: 'PAUSE',
-  CONFIRM: 'CONFIRM',
-  CANCEL: 'CANCEL',
 }
 
 /**
@@ -45,14 +41,10 @@ export const defaultBindings = {
 
   // 动作
   [Actions.JUMP]: [KeyCodes.SPACE],
-  [Actions.ATTACK]: [KeyCodes.J, KeyCodes.Z],
-  [Actions.INTERACT]: [KeyCodes.E, KeyCodes.F],
-  [Actions.DASH]: [KeyCodes.SHIFT, KeyCodes.K],
+  [Actions.ACTION]: [KeyCodes.J, KeyCodes.Z],
 
   // 系统
   [Actions.PAUSE]: [KeyCodes.ESC, KeyCodes.P],
-  [Actions.CONFIRM]: [KeyCodes.ENTER, KeyCodes.SPACE],
-  [Actions.CANCEL]: [KeyCodes.ESC, KeyCodes.BACKSPACE],
 }
 
 /**
@@ -97,32 +89,6 @@ export const keyNames = {
   [KeyCodes.RIGHT]: '→',
   [KeyCodes.UP]: '↑',
   [KeyCodes.DOWN]: '↓',
-}
-
-/**
- * 预设方案
- */
-export const presets = {
-  // WASD + 方向键（默认）
-  DEFAULT: { ...defaultBindings },
-
-  // 纯 WASD
-  WASD_ONLY: {
-    ...defaultBindings,
-    [Actions.MOVE_LEFT]: [KeyCodes.A],
-    [Actions.MOVE_RIGHT]: [KeyCodes.D],
-    [Actions.MOVE_UP]: [KeyCodes.W],
-    [Actions.MOVE_DOWN]: [KeyCodes.S],
-  },
-
-  // 纯方向键
-  ARROWS_ONLY: {
-    ...defaultBindings,
-    [Actions.MOVE_LEFT]: [KeyCodes.LEFT],
-    [Actions.MOVE_RIGHT]: [KeyCodes.RIGHT],
-    [Actions.MOVE_UP]: [KeyCodes.UP],
-    [Actions.MOVE_DOWN]: [KeyCodes.DOWN],
-  },
 }
 
 export default defaultBindings
