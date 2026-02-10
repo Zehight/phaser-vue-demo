@@ -44,17 +44,33 @@ export function getSceneConfig(key) {
   return sceneConfigs.get(key)
 }
 
-// 场景 Key 常量
+// 场景 Key 常量（唯一事实来源，所有场景 key 都在此定义）
 export const SCENES = {
   BOOT: 'Boot',
   PRELOADER: 'Preloader',
-  EXAMPLE: 'ExampleScene',
-  TEXTURE_SHOWCASE: 'TextureShowcase',
+  GAME_SCENE: 'GameScene'
+  // TEXTURE_SHOWCASE: 'TextureShowcase',
+  // EXAMPLE: 'Example',
+}
+
+/**
+ * 校验所有 SCENES 中的 key 是否都已注册
+ * 可在开发环境下调用，帮助发现遗漏
+ */
+export function validateScenes() {
+  const missing = Object.entries(SCENES)
+    .filter(([, value]) => !sceneRegistry.has(value))
+    .map(([name, value]) => `${name} (${value})`)
+  if (missing.length > 0) {
+    console.warn(`[SceneManager] 以下场景已声明但未注册: ${missing.join(', ')}`)
+  }
+  return missing.length === 0
 }
 
 export default {
   registerScene,
   getAllScenes,
   getSceneConfig,
+  validateScenes,
   SCENES
 }

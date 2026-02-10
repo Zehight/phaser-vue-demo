@@ -34,13 +34,14 @@ export default class BootScene extends BaseScene {
   /**
    * 创建进度条纹理
    * 这些纹理会在 PreloaderScene 中使用
+   * 纹理尺寸需要经过 s() 缩放以匹配 DPR
    */
   createProgressBarTextures() {
     // 进度条背景
-    this.createRectTexture('progress-bg', 0x222222, 320, 50)
+    this.createRectTexture('progress-bg', 0x222222, this.s(320), this.s(50))
 
     // 进度条填充
-    this.createRectTexture('progress-fill', 0x4488ff, 300, 30)
+    this.createRectTexture('progress-fill', 0x4488ff, this.s(300), this.s(30))
 
     // 也可以创建更复杂的样式
     this.createGradientProgressBar()
@@ -52,8 +53,8 @@ export default class BootScene extends BaseScene {
   createGradientProgressBar() {
     if (this.textures.exists('progress-gradient')) return
 
-    const width = 300
-    const height = 30
+    const width = this.s(300)
+    const height = this.s(30)
     const graphics = this.make.graphics({ add: false })
 
     // 绘制渐变（从左到右）

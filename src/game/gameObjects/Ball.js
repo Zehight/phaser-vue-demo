@@ -19,6 +19,7 @@
 
 import BaseEntity from './BaseEntity'
 import Phaser from 'phaser'
+import { DPR } from '../config'
 
 export default class Ball extends BaseEntity {
   /**
@@ -50,8 +51,8 @@ export default class Ball extends BaseEntity {
     /** @type {number} 弹性系数 */
     this.bounceValue = config.bounce ?? 0.8
 
-    /** @type {number} 最大速度（像素/秒） */
-    this.maxSpeed = config.maxSpeed ?? 500
+    /** @type {number} 最大速度（像素/秒，DPR 感知） */
+    this.maxSpeed = config.maxSpeed ?? 500 * DPR
 
     /** @type {number} 生命周期（毫秒），0 = 永久 */
     this.lifeTime = config.lifeTime ?? 0
@@ -133,8 +134,9 @@ export default class Ball extends BaseEntity {
   launch(velocityX = null, velocityY = null) {
     // 使用 Phaser 随机数工具
     // Phaser.Math.Between(min, max) 返回 [min, max] 范围内的随机整数
-    const vx = velocityX ?? Phaser.Math.Between(-200, 200)
-    const vy = velocityY ?? Phaser.Math.Between(-300, -100)  // 负值 = 向上
+    // 速度值需要 DPR 缩放以匹配游戏坐标系
+    const vx = velocityX ?? Phaser.Math.Between(-200 * DPR, 200 * DPR)
+    const vy = velocityY ?? Phaser.Math.Between(-300 * DPR, -100 * DPR)  // 负值 = 向上
 
     this.setVelocity(vx, vy)
     return this  // 返回 this 支持链式调用
@@ -168,7 +170,7 @@ export default class Ball extends BaseEntity {
    * @param {number} speed - 发射速度
    * @returns {Ball} this
    */
-  launchToward(targetX, targetY, speed = 300) {
+  launchToward(targetX, targetY, speed = 300 * DPR) {
     // 计算从当前位置到目标的角度
     const angle = Phaser.Math.Angle.Between(this.x, this.y, targetX, targetY)
 

@@ -40,28 +40,26 @@ export default class PreloaderScene extends BaseScene {
   }
 
   /**
-   * 创建加载 UI
+   * 创建加载 UI（使用 DPR 感知的响应式定位）
    */
   createLoadingUI() {
-    const { width, height } = this.cameras.main
-
     // 背景
-    this.add.rectangle(width / 2, height / 2, width, height, 0x2d2d44)
+    this.add.rectangle(this.cx, this.cy, this.gw, this.gh, 0x2d2d44)
 
     // 标题
-    this.add.text(width / 2, height / 2 - 80, '游戏加载中呃呃呃查询', {
-      fontSize: '32px',
+    this.add.text(this.cx, this.cy - this.s(80), '游戏加载中', {
+      fontSize: this.fontSize(32),
       fill: '#ffffff',
       fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 进度条背景
-    this.progressBg = this.add.image(width / 2, height / 2, 'progress-bg')
+    this.progressBg = this.add.image(this.cx, this.cy, 'progress-bg')
 
     // 进度条填充（使用渐变）
     this.progressBar = this.add.image(
-      width / 2 - 150 + 1,  // 左对齐，留出边距
-      height / 2,
+      this.cx - this.s(150) + this.s(1),  // 左对齐，留出边距
+      this.cy,
       'progress-fill'
     ).setOrigin(0, 0.5)
 
@@ -69,15 +67,15 @@ export default class PreloaderScene extends BaseScene {
     this.progressBar.displayWidth = 0
 
     // 百分比文本
-    this.percentText = this.add.text(width / 2, height / 2, '0%', {
-      fontSize: '20px',
+    this.percentText = this.add.text(this.cx, this.cy, '0%', {
+      fontSize: this.fontSize(20),
       fill: '#ffffff',
       fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 加载提示文本
-    this.loadingText = this.add.text(width / 2, height / 2 + 60, '正在加载...', {
-      fontSize: '16px',
+    this.loadingText = this.add.text(this.cx, this.cy + this.s(60), '正在加载...', {
+      fontSize: this.fontSize(16),
       fill: '#aaaaaa',
       fontFamily: 'Arial'
     }).setOrigin(0.5)
@@ -87,9 +85,10 @@ export default class PreloaderScene extends BaseScene {
    * 设置加载回调
    */
   setupLoadCallbacks() {
-    // 加载进度
+    // 加载进度（进度条填充宽度 = 298 设计像素 × DPR）
+    const fillWidth = this.s(298)
     this.load.on('progress', (value) => {
-      this.progressBar.displayWidth = 298 * value
+      this.progressBar.displayWidth = fillWidth * value
       this.percentText.setText(Math.round(value * 100) + '%')
     })
 
@@ -104,7 +103,7 @@ export default class PreloaderScene extends BaseScene {
 
       // 短暂延迟后跳转，让玩家看到 100%
       this.delay(500, () => {
-        this.goTo(SCENES.TEXTURE_SHOWCASE)  // 跳转到示例场景
+        this.goTo(SCENES.GAME_SCENE)  // 跳转到示例场景
       })
     })
   }
@@ -158,19 +157,20 @@ export default class PreloaderScene extends BaseScene {
 
   /**
    * 创建游戏中使用的程序化纹理
+   * 纹理尺寸需要 s() 缩放以匹配 DPR
    */
   createGameTextures() {
     // 玩家纹理
-    this.createRectTexture('player', 0x4488ff, 40, 60)
+    this.createRectTexture('player', 0x4488ff, this.s(40), this.s(60))
 
     // 平台纹理
-    this.createRectTexture('platform', 0x44aa44, 200, 20)
+    this.createRectTexture('platform', 0x44aa44, this.s(200), this.s(20))
 
     // 球纹理
-    this.createCircleTexture('ball', 0xff4444, 15)
+    this.createCircleTexture('ball', 0xff4444, this.s(15))
 
     // 子弹纹理（用于对象池演示）
-    this.createCircleTexture('bullet', 0xffff00, 8)
+    this.createCircleTexture('bullet', 0xffff00, this.s(8))
 
     // 创建更多样式的纹理
     this.createFancyTextures()
@@ -183,16 +183,17 @@ export default class PreloaderScene extends BaseScene {
     // 带边框的按钮
     if (!this.textures.exists('button')) {
       const graphics = this.make.graphics({ add: false })
+      const bw = this.s(150), bh = this.s(50), br = this.s(10)
 
       // 背景
       graphics.fillStyle(0x4488ff, 1)
-      graphics.fillRoundedRect(0, 0, 150, 50, 10)
+      graphics.fillRoundedRect(0, 0, bw, bh, br)
 
       // 边框
-      graphics.lineStyle(3, 0xffffff, 1)
-      graphics.strokeRoundedRect(0, 0, 150, 50, 10)
+      graphics.lineStyle(this.s(3), 0xffffff, 1)
+      graphics.strokeRoundedRect(0, 0, bw, bh, br)
 
-      graphics.generateTexture('button', 150, 50)
+      graphics.generateTexture('button', bw, bh)
       graphics.destroy()
     }
 
@@ -202,13 +203,13 @@ export default class PreloaderScene extends BaseScene {
       graphics.fillStyle(0xffdd00, 1)
 
       // 绘制五角星
-      const cx = 20, cy = 20, r = 18
+      const scx = this.s(20), scy = this.s(20), r = this.s(18)
       const points = []
       for (let i = 0; i < 5; i++) {
         const angle = (i * 72 - 90) * Math.PI / 180
-        points.push({ x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) })
+        points.push({ x: scx + r * Math.cos(angle), y: scy + r * Math.sin(angle) })
         const innerAngle = ((i * 72) + 36 - 90) * Math.PI / 180
-        points.push({ x: cx + r * 0.4 * Math.cos(innerAngle), y: cy + r * 0.4 * Math.sin(innerAngle) })
+        points.push({ x: scx + r * 0.4 * Math.cos(innerAngle), y: scy + r * 0.4 * Math.sin(innerAngle) })
       }
 
       graphics.beginPath()
@@ -219,7 +220,8 @@ export default class PreloaderScene extends BaseScene {
       graphics.closePath()
       graphics.fill()
 
-      graphics.generateTexture('star', 40, 40)
+      const starSize = this.s(40)
+      graphics.generateTexture('star', starSize, starSize)
       graphics.destroy()
     }
   }

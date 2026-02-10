@@ -36,6 +36,7 @@
 import Phaser from 'phaser'
 import EventBus from '../EventBus'
 import { InputManager, Actions } from '../input'
+import { DPR, DESIGN_WIDTH, DESIGN_HEIGHT } from '../config'
 
 export default class BaseScene extends Phaser.Scene {
   /**
@@ -86,6 +87,149 @@ export default class BaseScene extends Phaser.Scene {
    */
   get Actions() {
     return Actions
+  }
+
+  // ==================== DPR 感知的响应式布局 API ====================
+  //
+  // 【为什么需要这些 helpers？】
+  //
+  // 为了在高清屏上渲染清晰，游戏 canvas 实际像素 = 设计尺寸 × DPR
+  // 例如 DPR=2 时，800×600 的设计分辨率变成了 1600×1200 的游戏坐标
+  //
+  // 开发者可以用"设计值"思考布局，然后通过 s() 转为游戏坐标
+  // 或直接用百分比定位 relX/relY，天然与 DPR 无关
+  //
+  // 【使用示例】
+  //
+  // // 用设计值定位（推荐用于固定偏移）
+  // this.add.text(this.cx, this.s(40), '标题', { fontSize: this.fontSize(36) })
+  //
+  // // 用百分比定位（推荐用于自适应布局）
+  // this.add.text(this.relX(0.5), this.relY(0.07), '标题', { fontSize: this.fontSize(36) })
+  //
+  // // 从边缘偏移
+  // this.createButton(this.fromRight(10), this.fromBottom(10), '按钮', callback)
+
+  /**
+   * 设备像素比
+   * @returns {number}
+   */
+  get dpr() {
+    return DPR
+  }
+
+  /**
+   * 游戏坐标系宽度（= DESIGN_WIDTH × DPR）
+   * @returns {number}
+   */
+  get gw() {
+    return DESIGN_WIDTH * DPR
+  }
+
+  /**
+   * 游戏坐标系高度（= DESIGN_HEIGHT × DPR）
+   * @returns {number}
+   */
+  get gh() {
+    return DESIGN_HEIGHT * DPR
+  }
+
+  /**
+   * 游戏画布水平中心
+   * @returns {number}
+   */
+  get cx() {
+    return this.gw / 2
+  }
+
+  /**
+   * 游戏画布垂直中心
+   * @returns {number}
+   */
+  get cy() {
+    return this.gh / 2
+  }
+
+  /**
+   * 将设计值缩放到游戏坐标（design value → game coordinate）
+   *
+   * 命名为 s (scale) 便于高频使用
+   *
+   * @param {number} designValue - 以设计分辨率 (800×600) 为基准的值
+   * @returns {number} 游戏坐标系中的值
+   *
+   * 【示例】
+   * this.s(100)  // DPR=1 → 100,  DPR=2 → 200
+   * this.s(40)   // DPR=1 → 40,   DPR=2 → 80
+   */
+  s(designValue) {
+    return designValue * DPR
+  }
+
+  /**
+   * 将设计字号转为游戏字号字符串
+   *
+   * @param {number} designPx - 以设计分辨率为基准的字号（px）
+   * @returns {string} 游戏坐标系中的字号字符串，如 '48px'
+   *
+   * 【示例】
+   * this.fontSize(24)  // DPR=1 → '24px',  DPR=2 → '48px'
+   *
+   * 【用法】
+   * this.add.text(x, y, '文本', { fontSize: this.fontSize(24) })
+   */
+  fontSize(designPx) {
+    return Math.round(designPx * DPR) + 'px'
+  }
+
+  /**
+   * 百分比 → 水平游戏坐标（天然 DPR 安全）
+   *
+   * @param {number} pct - 百分比 (0-1)，0.5 = 50% 位置
+   * @returns {number} 游戏坐标
+   *
+   * 【示例】
+   * this.relX(0.5)  // 水平正中间
+   * this.relX(0.1)  // 距左 10%
+   */
+  relX(pct) {
+    return this.gw * pct
+  }
+
+  /**
+   * 百分比 → 垂直游戏坐标（天然 DPR 安全）
+   *
+   * @param {number} pct - 百分比 (0-1)
+   * @returns {number} 游戏坐标
+   */
+  relY(pct) {
+    return this.gh * pct
+  }
+
+  /**
+   * 从右边缘向左偏移（设计值）
+   *
+   * @param {number} designOffset - 设计像素偏移量
+   * @returns {number} 游戏坐标
+   *
+   * 【示例】
+   * this.fromRight(10)  // 距右边缘 10 设计像素
+   */
+  fromRight(designOffset) {
+    return this.gw - designOffset * DPR
+  }
+
+  /**
+   * 从底部向上偏移（设计值）
+   *
+   * @param {number} designOffset - 设计像素偏移量
+   * @returns {number} 游戏坐标
+   *
+   * 【示例】
+   * this.fromBottom(10)  // 距底部 10 设计像素
+   */
+  fromBottom(designOffset) {
+    return this.gh - designOffset * DPR
   }
 
   // ==================== 生命周期钩子 ====================

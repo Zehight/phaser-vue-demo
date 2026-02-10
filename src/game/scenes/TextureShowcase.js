@@ -6,10 +6,11 @@
  */
 
 import BaseScene from './BaseScene'
+import { SCENES } from '../SceneManager'
 
 export default class TextureShowcase extends BaseScene {
   constructor() {
-    super('TextureShowcase')
+    super(SCENES.TEXTURE_SHOWCASE)
 
     // ==================== 场景属性 ====================
 
@@ -41,10 +42,8 @@ export default class TextureShowcase extends BaseScene {
   }
 
   onCreate() {
-    const { width, height } = this.cameras.main
-
     // 背景
-    this.add.rectangle(width / 2, height / 2, width, height, 0x1a1a2e)
+    this.add.rectangle(this.cx, this.cy, this.gw, this.gh, 0x1a1a2e)
 
     // 创建展示区域
     this.createShowcaseArea()
@@ -93,7 +92,7 @@ export default class TextureShowcase extends BaseScene {
       { key: 'tex-character', name: '像素人物', desc: '可爱的像素风格角色' },
     ]
 
-    const size = 300 // 纹理尺寸
+    const size = this.s(300) // 纹理尺寸（DPR 感知）
 
     // 创建每个纹理
     this.createGradientLinear('tex-gradient-linear', size)
@@ -185,7 +184,7 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
-    const stripeWidth = 20
+    const stripeWidth = Math.round(size / 15)
 
     // 背景
     graphics.fillStyle(0x2d3436, 1)
@@ -214,8 +213,8 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
-    const spacing = 40
-    const dotRadius = 12
+    const spacing = Math.round(size / 7.5)
+    const dotRadius = Math.round(size / 25)
 
     // 背景
     graphics.fillStyle(0x0984e3, 1)
@@ -240,7 +239,7 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
-    const pixelSize = 4
+    const pixelSize = Math.max(1, Math.round(size / 75))
 
     for (let y = 0; y < size; y += pixelSize) {
       for (let x = 0; x < size; x += pixelSize) {
@@ -264,7 +263,7 @@ export default class TextureShowcase extends BaseScene {
     const graphics = this.make.graphics({ add: false })
     const cx = size / 2
     const cy = size / 2
-    const maxRadius = size / 2 - 10
+    const maxRadius = size / 2 - Math.round(size / 30)
 
     // 背景
     graphics.fillStyle(0x000000, 1)
@@ -295,14 +294,14 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
-    const cellSize = 30
+    const cellSize = Math.round(size / 10)
 
     // 背景
     graphics.fillStyle(0x2c3e50, 1)
     graphics.fillRect(0, 0, size, size)
 
     // 网格线
-    graphics.lineStyle(1, 0x3498db, 0.5)
+    graphics.lineStyle(Math.max(1, Math.round(size / 300)), 0x3498db, 0.5)
 
     for (let x = 0; x <= size; x += cellSize) {
       graphics.lineBetween(x, 0, x, size)
@@ -312,7 +311,7 @@ export default class TextureShowcase extends BaseScene {
     }
 
     // 主线（每5格）
-    graphics.lineStyle(2, 0x3498db, 1)
+    graphics.lineStyle(Math.max(1, Math.round(size / 150)), 0x3498db, 1)
     for (let x = 0; x <= size; x += cellSize * 5) {
       graphics.lineBetween(x, 0, x, size)
     }
@@ -331,12 +330,14 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
+    // 频率因子：保持视觉一致（原始基于 300px）
+    const freqScale = 300 / size
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         // 正弦波叠加
-        const wave1 = Math.sin(x * 0.05 + y * 0.02) * 0.5 + 0.5
-        const wave2 = Math.sin(x * 0.03 - y * 0.04) * 0.5 + 0.5
+        const wave1 = Math.sin(x * 0.05 * freqScale + y * 0.02 * freqScale) * 0.5 + 0.5
+        const wave2 = Math.sin(x * 0.03 * freqScale - y * 0.04 * freqScale) * 0.5 + 0.5
         const value = (wave1 + wave2) / 2
 
         const color = Phaser.Display.Color.HSLToColor(0.55 + value * 0.15, 0.7, 0.3 + value * 0.4).color
@@ -356,15 +357,19 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
+    // 频率因子：保持视觉一致（原始基于 300px）
+    const freqScale = 300 / size
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        // 经典等离子公式
+        // 经典等离子公式（频率按 DPR 缩放保持纹理密度）
+        const nx = x * freqScale
+        const ny = y * freqScale
         const value = (
-          Math.sin(x / 16) +
-          Math.sin(y / 8) +
-          Math.sin((x + y) / 16) +
-          Math.sin(Math.sqrt(x * x + y * y) / 8)
+          Math.sin(nx / 16) +
+          Math.sin(ny / 8) +
+          Math.sin((nx + ny) / 16) +
+          Math.sin(Math.sqrt(nx * nx + ny * ny) / 8)
         ) / 4 + 0.5
 
         const hue = value
@@ -385,9 +390,9 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
-    const brickWidth = 60
-    const brickHeight = 25
-    const mortarSize = 4
+    const brickWidth = Math.round(size / 5)
+    const brickHeight = Math.round(size / 12)
+    const mortarSize = Math.max(1, Math.round(size / 75))
 
     // 灰浆背景
     graphics.fillStyle(0x7f8c8d, 1)
@@ -423,7 +428,7 @@ export default class TextureShowcase extends BaseScene {
     const graphics = this.make.graphics({ add: false })
     const cx = size / 2
     const cy = size / 2
-    const outerRadius = size / 2 - 20
+    const outerRadius = size / 2 - Math.round(size / 15)
     const innerRadius = outerRadius * 0.4
     const points = 5
 
@@ -472,7 +477,7 @@ export default class TextureShowcase extends BaseScene {
     if (this.textures.exists(key)) return
 
     const graphics = this.make.graphics({ add: false })
-    const pixelSize = 10 // 像素块大小
+    const pixelSize = Math.round(size / 30) // 像素块大小（DPR 感知）
     const cx = Math.floor(size / 2 / pixelSize) // 中心X（像素单位）
     const startY = 3 // 起始Y位置
 
@@ -663,9 +668,11 @@ export default class TextureShowcase extends BaseScene {
 
     // ========== 装饰细节 ==========
     // 眼睛高光
+    const shineSize = Math.max(1, Math.round(pixelSize * 0.3))
+    const shineOffset = Math.max(1, Math.round(pixelSize * 0.2))
     graphics.fillStyle(colors.eyeShine, 0.8)
-    graphics.fillRect((cx - 2) * pixelSize + 2, (startY + 4) * pixelSize + 2, 3, 3)
-    graphics.fillRect((cx + 2) * pixelSize + 2, (startY + 4) * pixelSize + 2, 3, 3)
+    graphics.fillRect((cx - 2) * pixelSize + shineOffset, (startY + 4) * pixelSize + shineOffset, shineSize, shineSize)
+    graphics.fillRect((cx + 2) * pixelSize + shineOffset, (startY + 4) * pixelSize + shineOffset, shineSize, shineSize)
 
     // 腮红
     graphics.fillStyle(0xffb6c1, 0.4)
@@ -684,58 +691,60 @@ export default class TextureShowcase extends BaseScene {
   // ==================== UI 创建 ====================
 
   createShowcaseArea() {
-    const { width, height } = this.cameras.main
+    // 展示区居中偏上（适配竖屏：占屏幕宽度 85%，正方形）
+    const showcaseSize = this.s(Math.min(300, 640))  // 不超过 640 设计像素
+    const showcaseY = this.relY(0.4)
 
     // 展示框背景
-    this.add.rectangle(width / 2, height / 2 - 30, 320, 320, 0x16213e)
-      .setStrokeStyle(3, 0x0f3460)
+    this.add.rectangle(this.cx, showcaseY, showcaseSize * 1.07, showcaseSize * 1.07, 0x16213e)
+      .setStrokeStyle(this.s(3), 0x0f3460)
 
     // 展示的图片
-    this.showcase = this.add.image(width / 2, height / 2 - 30, this.textureConfigs[0].key)
+    this.showcase = this.add.image(this.cx, showcaseY, this.textureConfigs[0].key)
   }
 
   createUI() {
-    const { width, height } = this.cameras.main
+    const showcaseY = this.relY(0.4)
 
     // 标题
-    this.add.text(width / 2, 40, '纹理展示', {
-      fontSize: '36px',
+    this.add.text(this.cx, this.relY(0.06), '纹理展示', {
+      fontSize: this.fontSize(36),
       fill: '#e94560',
       fontFamily: 'Arial',
       fontStyle: 'bold'
     }).setOrigin(0.5)
 
     // 纹理名称
-    this.nameText = this.add.text(width / 2, height - 100, '', {
-      fontSize: '28px',
+    this.nameText = this.add.text(this.cx, this.relY(0.72), '', {
+      fontSize: this.fontSize(28),
       fill: '#ffffff',
       fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 说明文本
-    this.descText = this.add.text(width / 2, height - 60, '', {
-      fontSize: '18px',
+    this.descText = this.add.text(this.cx, this.relY(0.77), '', {
+      fontSize: this.fontSize(18),
       fill: '#aaaaaa',
       fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 左箭头按钮
-    this.createButton(100, height / 2 - 30, '◀', () => this.prevTexture())
+    this.createButton(this.relX(0.1), showcaseY, '◀', () => this.prevTexture())
 
     // 右箭头按钮
-    this.createButton(width - 100, height / 2 - 30, '▶', () => this.nextTexture())
+    this.createButton(this.relX(0.9), showcaseY, '▶', () => this.nextTexture())
 
     // 索引显示
-    this.indexText = this.add.text(width / 2, height - 25, '', {
-      fontSize: '16px',
+    this.indexText = this.add.text(this.cx, this.relY(0.82), '', {
+      fontSize: this.fontSize(16),
       fill: '#666666',
       fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 返回按钮
-    this.createButton(80, 40, '← 返回', () => this.goTo('ExampleScene'), {
-      fontSize: '18px',
-      padding: { x: 15, y: 8 }
+    this.createButton(this.relX(0.15), this.relY(0.06), '← 返回', () => this.goTo('ExampleScene'), {
+      fontSize: this.fontSize(18),
+      padding: { x: this.s(15), y: this.s(8) }
     })
   }
 
@@ -744,10 +753,10 @@ export default class TextureShowcase extends BaseScene {
    */
   createButton(x, y, text, onClick, style = {}) {
     const button = this.add.text(x, y, text, {
-      fontSize: style.fontSize || '32px',
+      fontSize: style.fontSize || this.fontSize(32),
       fill: '#ffffff',
       backgroundColor: '#0f3460',
-      padding: style.padding || { x: 20, y: 10 },
+      padding: style.padding || { x: this.s(20), y: this.s(10) },
       fontFamily: 'Arial'
     })
       .setOrigin(0.5)

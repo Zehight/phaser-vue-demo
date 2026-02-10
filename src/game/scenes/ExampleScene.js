@@ -86,8 +86,8 @@ export default class ExampleScene extends BaseScene {
    */
   spawnInitialBalls(count) {
     for (let i = 0; i < count; i++) {
-      const x = Phaser.Math.Between(100, 700)
-      const y = Phaser.Math.Between(100, 300)
+      const x = Phaser.Math.Between(this.relX(0.1), this.relX(0.9))
+      const y = Phaser.Math.Between(this.relY(0.1), this.relY(0.4))
       const ball = this.ballPool.get(x, y)
       if (ball) {
         ball.launch()
@@ -122,29 +122,27 @@ export default class ExampleScene extends BaseScene {
   // ==================== 创建方法 ====================
 
   createWorld() {
-    const { width, height } = this.cameras.main
-
     // 背景
-    this.add.rectangle(width / 2, height / 2, width, height, 0x2d2d44)
+    this.add.rectangle(this.cx, this.cy, this.gw, this.gh, 0x2d2d44)
 
     // 平台
     this.platforms = this.physics.add.staticGroup()
 
-    // 地面
-    const ground = this.platforms.create(width / 2, height - 20, 'platform')
-    ground.setScale(4, 1).refreshBody()
+    // 地面（全宽铺底）
+    const ground = this.platforms.create(this.cx, this.fromBottom(20), 'platform')
+    ground.setScale(5, 1).refreshBody()
 
-    // 浮空平台
-    this.platforms.create(200, 450, 'platform')
-    this.platforms.create(600, 350, 'platform')
-    this.platforms.create(400, 250, 'platform')
+    // 浮空平台（使用百分比定位，适配任意屏幕比例）
+    this.platforms.create(this.relX(0.25), this.relY(0.75), 'platform')
+    this.platforms.create(this.relX(0.75), this.relY(0.6), 'platform')
+    this.platforms.create(this.relX(0.5), this.relY(0.45), 'platform')
   }
 
   createPlayer() {
     // 使用 Player 实体类
-    this.player = new Player(this, 100, 400, 'player', {
-      speed: 250,
-      jumpForce: -400,
+    this.player = new Player(this, this.relX(0.15), this.relY(0.65), 'player', {
+      speed: this.s(250),
+      jumpForce: -this.s(400),
       maxJumps: 2  // 允许二段跳
     })
 
@@ -175,7 +173,7 @@ export default class ExampleScene extends BaseScene {
       defaultConfig: {
         bounce: 0,
         lifeTime: 3000,  // 3秒后消失
-        maxSpeed: 800
+        maxSpeed: this.s(800)
       },
       onGet: (bullet) => {
         this.stats.bulletsShot++
@@ -225,7 +223,7 @@ export default class ExampleScene extends BaseScene {
     const actionKeys = input.getKeyNamesString(this.Actions.ACTION)
 
     // 帮助文本
-    this.add.text(10, 10, [
+    this.add.text(this.s(10), this.s(10), [
       `移动: ${moveKeys}`,
       `跳跃: ${jumpKeys} (支持二段跳)`,
       `射击: ${actionKeys} (向前发射)`,
@@ -236,22 +234,22 @@ export default class ExampleScene extends BaseScene {
       '- 对象池 (自动复用)',
       '- 初始 5 个红球，黄色子弹',
     ].join('\n'), {
-      fontSize: '13px',
+      fontSize: this.fontSize(13),
       fill: '#fff',
       backgroundColor: '#000000aa',
-      padding: { x: 10, y: 8 }
+      padding: { x: this.s(10), y: this.s(8) }
     }).setScrollFactor(0).setDepth(100)
 
     // 统计信息（右上角）
-    this.statsText = this.add.text(790, 10, '', {
-      fontSize: '13px',
+    this.statsText = this.add.text(this.fromRight(10), this.s(10), '', {
+      fontSize: this.fontSize(13),
       fill: '#fff',
       backgroundColor: '#000000aa',
-      padding: { x: 10, y: 8 }
+      padding: { x: this.s(10), y: this.s(8) }
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(100)
 
     // 纹理展示入口按钮（右下角）
-    this.createButton(790, 590, '纹理展示 →', () => {
+    this.createButton(this.fromRight(10), this.fromBottom(10), '纹理展示 →', () => {
       this.goTo(SCENES.TEXTURE_SHOWCASE)
     })
 
@@ -263,10 +261,10 @@ export default class ExampleScene extends BaseScene {
    */
   createButton(x, y, text, onClick) {
     const button = this.add.text(x, y, text, {
-      fontSize: '14px',
+      fontSize: this.fontSize(14),
       fill: '#ffffff',
       backgroundColor: '#0f3460',
-      padding: { x: 12, y: 8 },
+      padding: { x: this.s(12), y: this.s(8) },
       fontFamily: 'Arial'
     })
       .setOrigin(1, 1)
@@ -331,8 +329,8 @@ export default class ExampleScene extends BaseScene {
    * 在随机位置生成球
    */
   spawnRandomBall() {
-    const x = Phaser.Math.Between(100, 700)
-    const y = Phaser.Math.Between(50, 150)
+    const x = Phaser.Math.Between(this.relX(0.1), this.relX(0.9))
+    const y = Phaser.Math.Between(this.relY(0.05), this.relY(0.2))
     this.spawnBallAt(x, y)
   }
 
@@ -342,7 +340,7 @@ export default class ExampleScene extends BaseScene {
   shootBulletToward(targetX, targetY) {
     const bullet = this.bulletPool.get(this.player.x, this.player.y)
     if (bullet) {
-      bullet.launchToward(targetX, targetY, 600)
+      bullet.launchToward(targetX, targetY, this.s(600))
       this.bulletGroup.add(bullet)
       this.updateStatsDisplay()
     }
@@ -355,7 +353,7 @@ export default class ExampleScene extends BaseScene {
     const bullet = this.bulletPool.get(this.player.x, this.player.y)
     if (bullet) {
       const direction = this.player.flipX ? -1 : 1
-      bullet.setVelocity(direction * 600, -100)
+      bullet.setVelocity(direction * this.s(600), -this.s(100))
       this.bulletGroup.add(bullet)
       this.updateStatsDisplay()
     }
@@ -365,7 +363,7 @@ export default class ExampleScene extends BaseScene {
    * 玩家碰到球的回调
    */
   onPlayerTouchBall(player, ball) {
-    ball.setVelocityY(-200)
+    ball.setVelocityY(-this.s(200))
     this.shake(50, 0.005)
     this.emitVue('player:touchBall', {})
   }

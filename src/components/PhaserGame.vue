@@ -200,19 +200,13 @@ defineExpose({
 
 <style scoped>
 .game-container {
-  /* 容器样式 */
-  border-radius: 12px;
+  /* 全屏填充 */
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
-  box-shadow:
-    0 10px 40px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(255, 255, 255, 0.1);
-
-  /* 确保容器大小固定 */
-  width: 800px;
-  height: 600px;
 
   /* 背景色（在游戏加载前显示） */
-  background: #2d2d44;
+  background: #000;
 }
 
 /* 确保 canvas 正确填充容器 */
